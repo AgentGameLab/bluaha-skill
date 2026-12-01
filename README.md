@@ -31,7 +31,7 @@ npx skills add AgentGameLab/bluaha-skill
 - 作品档案只存在你本机和浏览器里；打开投递台时档案装在链接 `#` 片段里，不经过服务器。
 - 补充纠错要先经你同意才提交，人工审核后才上站。
 
-本仓内容由小蓝纸主仓同步发布，问题和建议欢迎提 issue。
+本仓内容由小蓝纸主仓同步发布，问题和建议欢迎提 issue。代码与说明按 [MIT](LICENSE) 许可发布；站上数据的版权和出处以各条目标注为准。
 
 ---
 
@@ -44,3 +44,5 @@ npx skills add AgentGameLab/bluaha-skill
 ```
 
 Requires Node 18+. All data comes from the site's public static JSON; no account or API key needed. The agent never submits on your behalf, never registers accounts, and never asks for platform passwords.
+
+The skill and CLI are released under the [MIT License](LICENSE); site data keeps the attribution noted on each entry.
