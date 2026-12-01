@@ -1,0 +1,3 @@
+{
+  "commands": [["node", "--check", "skills/bluaha/scripts/gamedaily.mjs"], ["node", "skills/bluaha/scripts/gamedaily.mjs", "help"]]
+}
