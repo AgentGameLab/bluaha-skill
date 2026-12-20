@@ -22,6 +22,7 @@ npx skills add AgentGameLab/bluaha-skill
 
 - `skills/bluaha/SKILL.md`：告诉 Agent 什么时候用、数据在哪、怎么用
 - `skills/bluaha/scripts/gamedaily.mjs`：零依赖命令行，`node gamedaily.mjs help` 看全部命令
+- `skills/bluaha/scripts/smart.js`、`strings.js`：站上投递台的作答逻辑和文本，建档、开投递台、生成报名表时命令行只读这两个本地文件，不会从网络下载代码来执行
 
 数据全部来自网站公开的静态 JSON，Skill 不需要账号或密钥。
 

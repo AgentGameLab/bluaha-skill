@@ -15,31 +15,32 @@ description: 小蓝纸（Bluaha）游戏人情报。用户问游戏活动/展会
 |---|---|
 | 活动截止（按赛道×阶段×AI 过滤） | `BASE/api/events.<track>.<stage>.<ai>.json` |
 | 扶持红利（含门槛/力度估算，`meng_score.zone`：sweet 优先 / hard 达标 / mid 按需 / redline 谨慎） | `BASE/api/reach.json` |
-| 19 张热榜 | `BASE/api/charts.json` |
+| 各平台热榜（含今日异动 `items[].move`） | `BASE/api/charts.json` |
 | 爆款复盘、作品时间线、厂商 | `BASE/api/wiki.json` |
 | 截止日历 / RSS | `BASE/feeds/deadlines.<key>.ics`、`BASE/feeds/events.<key>.xml` |
 | 每个活动的报名入口、渠道、能否 URL 预填、表单字段与档案字段映射 | `BASE/api/apply.json` |
 | 站点说明 | `BASE/llms.txt` |
 
 - track：all / indie / minigame / mobile / console / film；stage：all / idea / demo / live；ai：all / code（只用 AI 写代码或翻译）/ ai（用了 AI 美术或音频）。
-- 先按用户的赛道、阶段、AI 使用情况选文件，再按 `deadline_utc` 排序；回答时带上 `apply_url` 或 `official_url`，并说明数据扫描日 `base_date`。
+- 先按用户的赛道、阶段、AI 使用情况选文件，去掉 `deadline_utc` 已过的条目，再按 `deadline_utc` 排序；回答时带上 `apply_url` 或 `official_url`，并说明该条的核实日 `verified_at`。文件级 `base_date` 只是活动库上次全量扫描的日期，不代表单条数据的新旧。
 - 截止只写日期的条目：国内/日/韩按当地 23:59，其余按 UTC+14 当日 23:59。
 
 ## 命令行
 
-零依赖，Node 18+。通过 `npx skills add AgentGameLab/bluaha-skill` 安装的，命令行就在本 Skill 目录的 `scripts/gamedaily.mjs`，下文的 `gamedaily.mjs` 都指它，运行时写它的完整路径。在别处读到这份说明、手边没有这个文件时，先下载：
-
-```
-curl -fsSLO https://bluaha.agentgamelab.com/cli/gamedaily.mjs
-```
+零依赖，Node 18+。命令行在本 Skill 目录的 `scripts/gamedaily.mjs`，下文的 `gamedaily.mjs` 都指它，运行时写它的完整路径。同目录的 `smart.js`、`strings.js` 是站上投递台的作答逻辑和文本，随 Skill 一起分发，命令行只读这两个本地文件，不会从网络下载代码来执行。手边没有这个目录时，先用 `npx skills add AgentGameLab/bluaha-skill` 装上完整 Skill；装不了就直接读上面的 JSON 回答查询类问题。
 
 查询类问题直接读上面的 JSON 也行，命令行输出更短、更省上下文：
 
 ```
 node gamedaily.mjs due --track indie --stage demo --days 30
-node gamedaily.mjs wiki balatro
+node gamedaily.mjs moves steam-top-sellers
+node gamedaily.mjs wiki balatro --json
 node gamedaily.mjs help
 ```
+
+- `due` 只按「今天起多少天内」过滤，已过截止的条目不会出现；问「下个月」时把 `--days` 放宽到覆盖整月，再按日期裁剪。
+- `moves` 是热榜异动；「新上榜」照搬平台原榜标注，老作品回榜也可能这样标，回答时说明。
+- `wiki` 的文字输出只有时间线；问「怎么做起来的」加 `--json`，读 `promo`、`gtm_playbook` 等字段。
 
 建档、打开投递台、生成报名字段表这三件事一定用命令行，不要自己拼链接或照字段表手工映射：它跑的是站上投递台同一份逻辑。
 

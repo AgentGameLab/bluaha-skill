@@ -39,11 +39,18 @@ const HELP = `小蓝纸 Bluaha CLI  数据源 ${BASE}
 
   通用：--json 输出原始 JSON；环境变量 GAMEDAILY_BASE 覆盖数据源地址`;
 
-// 按表作答与站上投递台同一份逻辑：从站点取 smart.js（作答）和 strings.js（AI 声明文本）在沙箱里跑，不在 CLI 里复制映射表
+// 按表作答与站上投递台同一份逻辑：smart.js（作答）和 strings.js（AI 声明文本）随 CLI 一起分发，只读本地文件，不在 CLI 里复制映射表。
+// 不从网络下载代码来执行：仓内这两个文件在仓根，公开 Skill 里与本文件同目录（tools/sync-skill-repo.mjs 一并同步）。
+// node:vm 在这里只是给浏览器脚本一个 window 对象，不是安全边界，所以只加载随包分发、经过审阅的本地文件。
 const NOTE = { decision: '确认 / 同意 / 付费 / 身份类，需本人选', manual: '档案没有对应字段，需本人填', dup: '同一档案字段已填在前一格，此格本人核对', missing: '档案里没填' };
 async function siteCtx() {
-  const vm = await import('node:vm'), ctx = { window: {}, URL }; vm.createContext(ctx);
-  for (const f of ['strings.js', 'smart.js']) { const r = await fetch(BASE + f); if (!r.ok) throw new Error(`${r.status} ${BASE + f}`); vm.runInContext(await r.text(), ctx); }
+  const [{ default: fs }, { default: path }, { fileURLToPath }, vm] = await Promise.all([import('node:fs'), import('node:path'), import('node:url'), import('node:vm')]);
+  const here = path.dirname(fileURLToPath(import.meta.url)), ctx = { window: {}, URL }; vm.createContext(ctx);
+  for (const f of ['strings.js', 'smart.js']) {
+    const p = [path.join(here, f), path.join(here, '..', f)].find(x => fs.existsSync(x));
+    if (!p) throw new Error(`缺少随 Skill 分发的 ${f}：请用 npx skills add AgentGameLab/bluaha-skill 安装完整 Skill（本命令不会从网络下载代码来执行）`);
+    vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: p });
+  }
   return ctx;
 }
 async function applyPlan(ch, prof, filter) {
@@ -85,9 +92,14 @@ try {
     if (!pos[0]) out(list.map(x => ({ id: x.id, name: zh(x.name) })), () => list.map(x => `- ${x.id.padEnd(26)} ${zh(x.name)}`).join('\n'));
     else {
       const x = find(list, pos.join(' ')); if (!x) throw new Error('没找到：' + pos.join(' '));
-      out(x, () => cmd === 'wiki'
+      // 认领信息运行时读认领服务（与站上厂商页同源）；服务不在就按未认领输出
+      const claim = cmd === 'co' ? await get('api/claim/public').then(c => (c.companies || {})[x.id] || null).catch(() => null) : null;
+      const S = claim && (await siteCtx()).window.MENG_STRINGS, L = S && S.CLAIM, p = (claim && claim.profile) || {};
+      const clLines = claim ? [L.cliClaimed.replace('{date}', day(claim.since)), p.intro_zh && `${L.introLabel}：${p.intro_zh}`, (p.seeking || []).length && `${L.seekingLabel}：${p.seeking.map(k => L['seek_' + k] || k).join('、')}`,
+        p.coop_note_zh && `${L.coopLabel}：${p.coop_note_zh}`, p.pitch_url && `${S.CO.pitchGo}：${p.pitch_url}`, p.pitch_email && `${L.pitchEmailLabel}：${p.pitch_email}`, p.site && `${S.CO.site}：${p.site}`, p.contact_public && `${L.contactShort}：${p.contact_public}`].filter(Boolean) : [];
+      out(claim ? { ...x, claim } : x, () => cmd === 'wiki'
         ? [`${zh(x.name)}  ${x.developer || ''} · 发售 ${x.released || '—'} · ${x.team_size || ''}`, zh(x.summary), '', '时间线：', ...(x.timeline || []).map(t => `- ${t.date}  [${t.kind}] ${zh(t.text)}`)].join('\n')
-        : [`${zh(x.name)}`, ...['developed', 'published'].map(k => x[k] && x[k].length ? `${k === 'developed' ? '研发' : '发行'}：${x[k].join('、')}` : '').filter(Boolean)].join('\n'));
+        : [`${zh(x.name)}`, ...['developed', 'published'].map(k => x[k] && x[k].length ? `${k === 'developed' ? '研发' : '发行'}：${x[k].join('、')}` : '').filter(Boolean), ...clLines].join('\n'));
     }
   } else if (cmd === 'profile') {
     const fs = await import('node:fs'), to = typeof opt.out === 'string' ? opt.out : '';
@@ -104,6 +116,8 @@ try {
     if (!Object.keys(profile).length) throw new Error('档案是空的：先按资料填几项再打开');
     const url = BASE + 'index.html#gd-profile=' + Buffer.from(JSON.stringify({ schema: 'gamedaily.profile/1', profile }), 'utf8').toString('base64url');
     if (!opt.print) {
+      // Windows 经 cmd 打开链接：数据源地址可被环境变量改写，只放行不含 shell 元字符的 http(s) 地址
+      if (!/^https?:\/\/[A-Za-z0-9.\-:\[\]\/_~%]+\/$/.test(BASE)) throw new Error('GAMEDAILY_BASE 不是可安全打开的 http(s) 地址，请用 --print 只打印链接：' + BASE);
       const { spawn } = await import('node:child_process');
       const [bin, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [url]];
       spawn(bin, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' }).on('error', () => {}).unref();
